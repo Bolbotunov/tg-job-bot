@@ -1,31 +1,7 @@
 {
-  "builds": [
-    {
-      "src": "api/*.js",
-      "use": "@vercel/node"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/api/vacancies(.*)",
-      "dest": "/api/vacancies.js",
-      "methods": ["GET"]
-    },
-    {
-      "src": "/api/bot",
-      "dest": "/api/bot.js",
-      "methods": ["POST"]
-    },
-    {
-      "src": "/api/scrape(.*)",
-      "dest": "/api/scrape.js",
-      "methods": ["GET"]
-    }
-  ],
   "functions": {
     "api/*.js": {
-      "maxDuration": 30,
-      "runtime": "nodejs18.x"
+      "maxDuration": 30
     }
   }
 }
