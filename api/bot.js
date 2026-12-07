@@ -3,7 +3,7 @@
  * POST /api/bot
  */
 import { Telegraf } from 'telegraf';
-import { registerCommands } from '../src/bot.js';
+import { registerCommands } from './src/bot.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
