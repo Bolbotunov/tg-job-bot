@@ -1,7 +1,3 @@
-/**
- * Vercel Serverless Function — Telegram Webhook
- * POST /api/bot
- */
 import { Telegraf } from 'telegraf';
 import { registerCommands } from '../src/bot.js';
 
@@ -16,13 +12,13 @@ export default async function handler(req, res) {
   }
 
   const bot = new Telegraf(token);
-  registerCommands(bot, Telegraf);
+  registerCommands(bot);
 
   try {
     await bot.handleUpdate(req.body);
     res.status(200).send('ok');
   } catch (err) {
     console.error('Webhook error:', err.message);
-    res.status(200).send('ok'); // Telegram требует 200 для подтверждения получения
+    res.status(200).send('ok');
   }
 }

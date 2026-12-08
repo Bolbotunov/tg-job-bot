@@ -1,17 +1,15 @@
-/**
- * Vercel Serverless Function — Периодический парсинг hh.ru
- * Вызывается cron-job.org раз в N часов.
- * GET /api/scrape
- */
 import { fetchVacancies, normalizeVacancy } from '../src/hh-parser.js';
 import { upsertVacancies, getSubscribers } from '../src/db.js';
+import { CONFIG } from '../src/config.js';
+import { MESSAGES } from '../src/messages.js';
 
 export default async function handler(req, res) {
   try {
     console.log('Scrape started...');
+
     const rawVacancies = await fetchVacancies({
-      text: req.query.text || 'Frontend',
-      experience: req.query.experience || 'between1And3',
+      text: req.query.text || CONFIG.SEARCH.text,
+      experience: req.query.experience || CONFIG.SEARCH.experience,
     });
 
     const normalized = rawVacancies.map(normalizeVacancy);
@@ -19,9 +17,10 @@ export default async function handler(req, res) {
 
     if (process.env.SUPABASE_URL) {
       result = await upsertVacancies(normalized);
-      // Отправляем уведомления подписчикам о новых вакансиях
-      if (result.inserted > 0 && result.items && result.items.length > 0) {
-        await notifySubscribers(result.items.slice(0, 5), result.inserted);
+
+      if (result.inserted > 0 && result.items?.length > 0) {
+        const newItems = result.items.slice(0, CONFIG.VACANCIES_PER_REQUEST);
+        await notifySubscribers(newItems, result.inserted);
       }
     }
 
@@ -36,7 +35,7 @@ export default async function handler(req, res) {
 async function notifySubscribers(newItems, totalNew) {
   try {
     const subscribers = await getSubscribers();
-    if (!subscribers || subscribers.length === 0) {
+    if (!subscribers?.length) {
       console.log('No subscribers to notify');
       return;
     }
@@ -47,48 +46,38 @@ async function notifySubscribers(newItems, totalNew) {
       return;
     }
 
-    const header = totalNew > newItems.length
-      ? `\u{1F514} Найдено <b>${totalNew}</b> новых вакансий! Показываю первые ${newItems.length}:\n\n`
-      : `\u{1F514} Найдено <b>${totalNew}</b> новых вакансий:\n\n`;
+    const notificationText = MESSAGES.notifySubscribers({
+      items: newItems,
+      total: totalNew,
+    });
 
-    const body = newItems.map((v, i) =>
-      `${i + 1}. <b>${esc(v.title)}</b>\n   ${esc(v.company)} | <a href="${esc(v.url)}">перейти</a>`
-    ).join('\n\n');
-
-    const footer = '\n\nНапишите /vacancies для полного списка.';
-
-    const text = header + body + footer;
-
-    for (const sub of subscribers) {
+    for (const subscriber of subscribers) {
       try {
         const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            chat_id: sub.chat_id,
-            text,
+            chat_id: subscriber.chat_id,
+            text: notificationText,
             parse_mode: 'HTML',
             disable_web_page_preview: true,
           }),
         });
-        const result = await response.json();
-        if (!result.ok) {
-          console.error('Telegram notify error for', sub.chat_id, result.description);
+        const telegramResult = await response.json();
+        if (!telegramResult.ok) {
+          console.error(
+            'Telegram notify error for',
+            subscriber.chat_id,
+            telegramResult.description,
+          );
         }
-      } catch (e) {
-        console.error('Notify error for subscriber', sub.chat_id, ':', e.message);
+      } catch (requestError) {
+        console.error('Notify error for subscriber', subscriber.chat_id, ':', requestError.message);
       }
     }
 
-    console.log(`Notified ${subscribers.length} subscribers about ${newItems.length} new vacancies`);
-  } catch (e) {
-    console.error('notifySubscribers error:', e.message);
+    console.log(`Notified ${subscribers.length} subscribers about ${totalNew} new vacancies`);
+  } catch (error) {
+    console.error('notifySubscribers error:', error.message);
   }
-}
-
-function esc(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 }
