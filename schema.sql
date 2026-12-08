@@ -23,3 +23,10 @@ CREATE INDEX IF NOT EXISTS idx_vacancies_experience ON vacancies (experience);
 CREATE INDEX IF NOT EXISTS idx_vacancies_remote ON vacancies (remote);
 CREATE INDEX IF NOT EXISTS idx_vacancies_first_seen ON vacancies (first_seen_at);
 CREATE INDEX IF NOT EXISTS idx_vacancies_hh_id ON vacancies (hh_id);
+
+-- Таблица подписок на уведомления
+CREATE TABLE IF NOT EXISTS subscriptions (
+  telegram_id BIGINT PRIMARY KEY,
+  chat_id BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

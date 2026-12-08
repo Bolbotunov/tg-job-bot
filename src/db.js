@@ -17,7 +17,7 @@ function getSupabase() {
 }
 
 export async function upsertVacancies(vacancies) {
-  if (!vacancies.length) return { inserted: 0, updated: 0 };
+  if (!vacancies.length) return { inserted: 0, updated: 0, items: [] };
   const supabase = getSupabase();
   const rows = vacancies.map(v => ({
     hh_id: v.hh_id, title: v.title, company: v.company,
@@ -40,7 +40,31 @@ export async function upsertVacancies(vacancies) {
     const { error: e } = await supabase.from("vacancies").update({ last_seen_at: r.last_seen_at, is_active: true }).eq("hh_id", r.hh_id);
     if (e) throw new Error("Update: " + e.message);
   }
-  return { inserted: toIns.length, updated: toUpd.length };
+  return { inserted: toIns.length, updated: toUpd.length, items: toIns };
+}
+
+export async function getSubscribers() {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from("subscriptions").select("*");
+  if (error) throw new Error("Subscribers: " + error.message);
+  return data || [];
+}
+
+export async function addSubscriber(telegramId, chatId) {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from("subscriptions")
+    .upsert({ telegram_id: telegramId, chat_id: chatId }, { onConflict: "telegram_id" });
+  if (error) throw new Error("AddSub: " + error.message);
+}
+
+export async function removeSubscriber(telegramId) {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from("subscriptions")
+    .delete()
+    .eq("telegram_id", telegramId);
+  if (error) throw new Error("RemoveSub: " + error.message);
 }
 
 export async function getVacancies(filters = {}) {
