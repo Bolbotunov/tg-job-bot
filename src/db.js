@@ -1,89 +1,138 @@
-/**
- * Supabase client with lazy initialization.
- */
-import { createClient } from "@supabase/supabase-js";
+import { createClient } from '@supabase/supabase-js';
+import { vacancyToDbRow } from './mappers.js';
 
-let _supabase = null;
+let supabaseInstance = null;
 
 function getSupabase() {
-  if (_supabase) return _supabase;
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) {
-    throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be set");
+  if (supabaseInstance) {
+    return supabaseInstance;
   }
-  _supabase = createClient(url, key);
-  return _supabase;
+
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SECRET_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY must be set');
+  }
+
+  supabaseInstance = createClient(supabaseUrl, supabaseKey);
+  return supabaseInstance;
 }
 
 export async function upsertVacancies(vacancies) {
-  if (!vacancies.length) return { inserted: 0, updated: 0, items: [] };
+  if (!vacancies.length) {
+    return { inserted: 0, updated: 0, items: [] };
+  }
+
   const supabase = getSupabase();
-  const rows = vacancies.map(v => ({
-    hh_id: v.hh_id, title: v.title, company: v.company,
-    salary_from: v.salary_from, salary_to: v.salary_to,
-    currency: v.currency, gross: v.gross, location: v.location,
-    experience: v.experience, remote: v.remote, url: v.url,
-    last_seen_at: new Date().toISOString(),
-  }));
-  const eids = rows.map(r => r.hh_id);
-  const { data: existing } = await supabase.from("vacancies").select("hh_id").in("hh_id", eids);
-  const eset = new Set((existing || []).map(e => e.hh_id));
-  const toIns = rows.filter(r => !eset.has(r.hh_id));
-  const toUpd = rows.filter(r => eset.has(r.hh_id));
-  if (toIns.length) {
-    const ins = toIns.map(r => ({ ...r, first_seen_at: r.last_seen_at }));
-    const { error: e } = await supabase.from("vacancies").insert(ins);
-    if (e) throw new Error("Insert: " + e.message);
+  const rows = vacancies.map(vacancyToDbRow);
+
+  const existingIds = rows.map((row) => row.hh_id);
+  const { data: existingRecords } = await supabase
+    .from('vacancies')
+    .select('hh_id')
+    .in('hh_id', existingIds);
+
+  const existingSet = new Set((existingRecords || []).map((record) => record.hh_id));
+
+  const toInsert = rows.filter((row) => !existingSet.has(row.hh_id));
+  const toUpdate = rows.filter((row) => existingSet.has(row.hh_id));
+
+  if (toInsert.length) {
+    const newRows = toInsert.map((row) => ({
+      ...row,
+      first_seen_at: row.last_seen_at,
+    }));
+    const { error: insertError } = await supabase.from('vacancies').insert(newRows);
+    if (insertError) {
+      throw new Error('Insert: ' + insertError.message);
+    }
   }
-  for (const r of toUpd) {
-    const { error: e } = await supabase.from("vacancies").update({ last_seen_at: r.last_seen_at, is_active: true }).eq("hh_id", r.hh_id);
-    if (e) throw new Error("Update: " + e.message);
+
+  for (const row of toUpdate) {
+    const { error: updateError } = await supabase
+      .from('vacancies')
+      .update({ last_seen_at: row.last_seen_at, is_active: true })
+      .eq('hh_id', row.hh_id);
+    if (updateError) {
+      throw new Error('Update: ' + updateError.message);
+    }
   }
-  return { inserted: toIns.length, updated: toUpd.length, items: toIns };
+
+  return {
+    inserted: toInsert.length,
+    updated: toUpdate.length,
+    items: toInsert,
+  };
 }
 
 export async function getSubscribers() {
   const supabase = getSupabase();
-  const { data, error } = await supabase.from("subscriptions").select("*");
-  if (error) throw new Error("Subscribers: " + error.message);
+  const { data, error } = await supabase.from('subscriptions').select('*');
+  if (error) {
+    throw new Error('Subscribers: ' + error.message);
+  }
   return data || [];
 }
 
 export async function addSubscriber(telegramId, chatId) {
   const supabase = getSupabase();
   const { error } = await supabase
-    .from("subscriptions")
-    .upsert({ telegram_id: telegramId, chat_id: chatId }, { onConflict: "telegram_id" });
-  if (error) throw new Error("AddSub: " + error.message);
+    .from('subscriptions')
+    .upsert({ telegram_id: telegramId, chat_id: chatId }, { onConflict: 'telegram_id' });
+  if (error) {
+    throw new Error('AddSub: ' + error.message);
+  }
 }
 
 export async function removeSubscriber(telegramId) {
   const supabase = getSupabase();
-  const { error } = await supabase
-    .from("subscriptions")
-    .delete()
-    .eq("telegram_id", telegramId);
-  if (error) throw new Error("RemoveSub: " + error.message);
+  const { error } = await supabase.from('subscriptions').delete().eq('telegram_id', telegramId);
+  if (error) {
+    throw new Error('RemoveSub: ' + error.message);
+  }
 }
 
 export async function getVacancies(filters = {}) {
   const supabase = getSupabase();
-  let q = supabase.from("vacancies").select("*").eq("is_active", true).order("last_seen_at", { ascending: false });
-  if (filters.location) q = q.ilike("location", "%" + filters.location + "%");
-  if (filters.experience) q = q.eq("experience", filters.experience);
-  if (filters.remote !== undefined) q = q.eq("remote", filters.remote);
-  if (filters.since) q = q.gte("first_seen_at", filters.since);
-  if (filters.limit) q = q.limit(filters.limit);
-  const { data, error } = await q;
-  if (error) throw new Error("Query: " + error.message);
+  let queryBuilder = supabase
+    .from('vacancies')
+    .select('*')
+    .eq('is_active', true)
+    .order('last_seen_at', { ascending: false });
+
+  if (filters.location) {
+    queryBuilder = queryBuilder.ilike('location', '%' + filters.location + '%');
+  }
+  if (filters.experience) {
+    queryBuilder = queryBuilder.eq('experience', filters.experience);
+  }
+  if (filters.remote !== undefined) {
+    queryBuilder = queryBuilder.eq('remote', filters.remote);
+  }
+  if (filters.since) {
+    queryBuilder = queryBuilder.gte('first_seen_at', filters.since);
+  }
+  if (filters.limit) {
+    queryBuilder = queryBuilder.limit(filters.limit);
+  }
+
+  const { data, error } = await queryBuilder;
+  if (error) {
+    throw new Error('Query: ' + error.message);
+  }
   return data || [];
 }
 
 export async function getNewVacanciesCount(hours = 24) {
   const supabase = getSupabase();
   const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
-  const { count, error } = await supabase.from("vacancies").select("*", { count: "exact", head: true }).gte("first_seen_at", since);
-  if (error) throw new Error(error.message);
+  const { count, error } = await supabase
+    .from('vacancies')
+    .select('*', { count: 'exact', head: true })
+    .gte('first_seen_at', since);
+  if (error) {
+    throw new Error(error.message);
+  }
   return count || 0;
 }
