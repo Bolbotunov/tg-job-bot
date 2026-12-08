@@ -3,6 +3,7 @@ import {
   upsertVacancies,
   addSubscriber,
   removeSubscriber,
+  isSubscribed,
   getTemplates,
   getTemplateByName,
 } from './db.js';
@@ -10,10 +11,14 @@ import { CONFIG } from './config.js';
 import { MESSAGES } from './messages.js';
 
 export function registerCommands(bot) {
-  bot.start((ctx) => {
-    return ctx.reply(MESSAGES.start({ limit: CONFIG.VACANCIES_PER_REQUEST }), {
-      parse_mode: 'HTML',
-    });
+  bot.start(async (ctx) => {
+    const subscribed = await isSubscribed(ctx.from.id);
+    return ctx.reply(
+      MESSAGES.start({ limit: CONFIG.VACANCIES_PER_REQUEST, isSubscribed: subscribed }),
+      {
+        parse_mode: 'HTML',
+      },
+    );
   });
 
   bot.command('subscribe', async (ctx) => {
