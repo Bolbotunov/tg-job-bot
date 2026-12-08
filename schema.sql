@@ -1,4 +1,4 @@
-﻿-- Таблица вакансий
+
 CREATE TABLE IF NOT EXISTS vacancies (
   id BIGSERIAL PRIMARY KEY,
   hh_id TEXT UNIQUE NOT NULL,              -- ID вакансии на hh.ru
@@ -17,9 +17,14 @@ CREATE TABLE IF NOT EXISTS vacancies (
   is_active BOOLEAN DEFAULT TRUE            -- Активна (если пропала — FALSE)
 );
 
--- Индексы для быстрого поиска
 CREATE INDEX IF NOT EXISTS idx_vacancies_location ON vacancies (location);
 CREATE INDEX IF NOT EXISTS idx_vacancies_experience ON vacancies (experience);
 CREATE INDEX IF NOT EXISTS idx_vacancies_remote ON vacancies (remote);
 CREATE INDEX IF NOT EXISTS idx_vacancies_first_seen ON vacancies (first_seen_at);
 CREATE INDEX IF NOT EXISTS idx_vacancies_hh_id ON vacancies (hh_id);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  telegram_id BIGINT PRIMARY KEY,
+  chat_id BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

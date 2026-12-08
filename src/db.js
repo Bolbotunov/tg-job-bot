@@ -1,56 +1,64 @@
-﻿/**
- * Supabase клиент — работа с базой данных.
- * Устанавливается: npm install @supabase/supabase-js
- */
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_KEY || '';
+let supabaseInstance = null;
 
-if (!supabaseUrl || !supabaseKey) {
-  console.error('❌ SUPABASE_URL и SUPABASE_SERVICE_KEY должны быть указаны в .env');
+function getSupabase() {
+  if (supabaseInstance) {
+    return supabaseInstance;
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_SECRET_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY must be set');
+  }
+
+  supabaseInstance = createClient(supabaseUrl, supabaseKey);
+  return supabaseInstance;
 }
 
-const supabase = createClient(supabaseUrl, supabaseKey);
-
-/**
- * Сохраняет массив вакансий в Supabase.
- * Использует hh_id для upsert — новые добавляются, старые обновляются.
- */
 export async function upsertVacancies(vacancies) {
-  if (!vacancies.length) return { inserted: 0, updated: 0 };
+  if (!vacancies.length) {
+    return { inserted: 0, updated: 0, items: [] };
+  }
 
-  const rows = vacancies.map(v => ({
-    hh_id: v.hh_id,
-    title: v.title,
-    company: v.company,
-    salary_from: v.salary_from,
-    salary_to: v.salary_to,
-    currency: v.currency,
-    gross: v.gross,
-    location: v.location,
-    experience: v.experience,
-    remote: v.remote,
-    url: v.url,
+  const supabase = getSupabase();
+  const rows = vacancies.map((vacancy) => ({
+    hh_id: vacancy.hh_id,
+    title: vacancy.title,
+    company: vacancy.company,
+    salary_from: vacancy.salary_from,
+    salary_to: vacancy.salary_to,
+    currency: vacancy.currency,
+    gross: vacancy.gross,
+    location: vacancy.location,
+    experience: vacancy.experience,
+    remote: vacancy.remote,
+    url: vacancy.url,
     last_seen_at: new Date().toISOString(),
   }));
 
-  // Находим существующие вакансии по hh_id
-  const existingIds = rows.map(r => r.hh_id);
-  const { data: existing } = await supabase
+  const existingIds = rows.map((row) => row.hh_id);
+  const { data: existingRecords } = await supabase
     .from('vacancies')
     .select('hh_id')
     .in('hh_id', existingIds);
 
-  const existingSet = new Set((existing || []).map(e => e.hh_id));
+  const existingSet = new Set((existingRecords || []).map((record) => record.hh_id));
 
-  const toInsert = rows.filter(r => !existingSet.has(r.hh_id));
-  const toUpdate = rows.filter(r => existingSet.has(r.hh_id));
+  const toInsert = rows.filter((row) => !existingSet.has(row.hh_id));
+  const toUpdate = rows.filter((row) => existingSet.has(row.hh_id));
 
   if (toInsert.length) {
-    const insertRows = toInsert.map(r => ({ ...r, first_seen_at: r.last_seen_at }));
-    const { error: insertError } = await supabase.from('vacancies').insert(insertRows);
-    if (insertError) throw new Error('Insert error: ' + insertError.message);
+    const newRows = toInsert.map((row) => ({
+      ...row,
+      first_seen_at: row.last_seen_at,
+    }));
+    const { error: insertError } = await supabase.from('vacancies').insert(newRows);
+    if (insertError) {
+      throw new Error('Insert: ' + insertError.message);
+    }
   }
 
   for (const row of toUpdate) {
@@ -58,54 +66,85 @@ export async function upsertVacancies(vacancies) {
       .from('vacancies')
       .update({ last_seen_at: row.last_seen_at, is_active: true })
       .eq('hh_id', row.hh_id);
-    if (updateError) throw new Error('Update error: ' + updateError.message);
+    if (updateError) {
+      throw new Error('Update: ' + updateError.message);
+    }
   }
 
-  return { inserted: toInsert.length, updated: toUpdate.length };
+  return {
+    inserted: toInsert.length,
+    updated: toUpdate.length,
+    items: toInsert,
+  };
 }
 
-/**
- * Возвращает вакансии с поддержкой фильтров.
- */
+export async function getSubscribers() {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.from('subscriptions').select('*');
+  if (error) {
+    throw new Error('Subscribers: ' + error.message);
+  }
+  return data || [];
+}
+
+export async function addSubscriber(telegramId, chatId) {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from('subscriptions')
+    .upsert({ telegram_id: telegramId, chat_id: chatId }, { onConflict: 'telegram_id' });
+  if (error) {
+    throw new Error('AddSub: ' + error.message);
+  }
+}
+
+export async function removeSubscriber(telegramId) {
+  const supabase = getSupabase();
+  const { error } = await supabase.from('subscriptions').delete().eq('telegram_id', telegramId);
+  if (error) {
+    throw new Error('RemoveSub: ' + error.message);
+  }
+}
+
 export async function getVacancies(filters = {}) {
-  let query = supabase
+  const supabase = getSupabase();
+  let queryBuilder = supabase
     .from('vacancies')
     .select('*')
     .eq('is_active', true)
     .order('last_seen_at', { ascending: false });
 
   if (filters.location) {
-    query = query.ilike('location', '%' + filters.location + '%');
+    queryBuilder = queryBuilder.ilike('location', '%' + filters.location + '%');
   }
   if (filters.experience) {
-    query = query.eq('experience', filters.experience);
+    queryBuilder = queryBuilder.eq('experience', filters.experience);
   }
   if (filters.remote !== undefined) {
-    query = query.eq('remote', filters.remote);
+    queryBuilder = queryBuilder.eq('remote', filters.remote);
   }
   if (filters.since) {
-    // since = ISO date string, показать только те, что появились после этой даты
-    query = query.gte('first_seen_at', filters.since);
+    queryBuilder = queryBuilder.gte('first_seen_at', filters.since);
   }
   if (filters.limit) {
-    query = query.limit(filters.limit);
+    queryBuilder = queryBuilder.limit(filters.limit);
   }
 
-  const { data, error } = await query;
-  if (error) throw new Error('Query error: ' + error.message);
+  const { data, error } = await queryBuilder;
+  if (error) {
+    throw new Error('Query: ' + error.message);
+  }
   return data || [];
 }
 
-/**
- * Возвращает количество новых вакансий за период (часы).
- */
 export async function getNewVacanciesCount(hours = 24) {
+  const supabase = getSupabase();
   const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
   const { count, error } = await supabase
     .from('vacancies')
     .select('*', { count: 'exact', head: true })
     .gte('first_seen_at', since);
-
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(error.message);
+  }
   return count || 0;
 }
