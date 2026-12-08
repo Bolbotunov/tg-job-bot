@@ -36,8 +36,11 @@ function describeTemplate(t) {
 }
 
 export const MESSAGES = {
-  start: ({ limit }) =>
-    `\u{1F44B} <b>Привет!</b>\n\nЯ помогу найти свежие вакансии Frontend-разработчика.\n\nНажми /vacancies, чтобы получить топ-${limit} актуальных вакансий.\n\n\u{1F4C4} /templates — мои шаблоны поиска\n\u{1F514} /subscribe — подписаться на уведомления о новых вакансиях\n\u{1F515} /unsubscribe — отписаться от уведомлений`,
+  start: ({ limit, isSubscribed }) =>
+    `\u{1F44B} <b>Привет!</b>\n\nЯ помогу найти свежие вакансии Frontend-разработчика.\n\nНажми /vacancies, чтобы получить топ-${limit} актуальных вакансий.\n\n\u{1F4C4} /templates — мои шаблоны поиска\n` +
+    (isSubscribed
+      ? `\u{1F515} /unsubscribe — отписаться от уведомлений`
+      : `\u{1F514} /subscribe — подписаться на уведомления`),
 
   help: 'Используй команды:\n/start — приветствие\n/vacancies — поиск вакансий\n/templates — шаблоны поиска\n/search <имя> — поиск по шаблону\n/subscribe — подписаться на уведомления\n/unsubscribe — отписаться от уведомлений',
 
@@ -61,10 +64,6 @@ export const MESSAGES = {
   unsubscribeError: (message) => `\u274C Ошибка при отписке: ${esc(message)}`,
 
   genericError: (message) => `\u274C <b>Ошибка</b>\n${esc(message)}`,
-
-  // ─────────────────────────────
-  // Шаблоны поиска
-  // ─────────────────────────────
 
   templatesList: ({ templates }) => {
     if (!templates.length) {

@@ -1,22 +1,21 @@
 import { createClient } from '@supabase/supabase-js';
 import { vacancyToDbRow } from './mappers.js';
 
-let supabaseInstance = null;
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SECRET_KEY;
 
-function getSupabase() {
-  if (supabaseInstance) {
-    return supabaseInstance;
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY must be set');
+}
+
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+async function query(promise, errorPrefix) {
+  const { data, error } = await promise;
+  if (error) {
+    throw new Error(`${errorPrefix}: ${error.message}`);
   }
-
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_SECRET_KEY;
-
-  if (!supabaseUrl || !supabaseKey) {
-    throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY must be set');
-  }
-
-  supabaseInstance = createClient(supabaseUrl, supabaseKey);
-  return supabaseInstance;
+  return data;
 }
 
 export async function upsertVacancies(vacancies) {
@@ -24,7 +23,6 @@ export async function upsertVacancies(vacancies) {
     return { inserted: 0, updated: 0, items: [] };
   }
 
-  const supabase = getSupabase();
   const rows = vacancies.map(vacancyToDbRow);
 
   const existingIds = rows.map((row) => row.hh_id);
@@ -67,121 +65,99 @@ export async function upsertVacancies(vacancies) {
 }
 
 export async function getSubscribers() {
-  const supabase = getSupabase();
-  const { data, error } = await supabase.from('subscriptions').select('*');
-  if (error) {
-    throw new Error('Subscribers: ' + error.message);
-  }
-  return data || [];
+  return (await query(supabase.from('subscriptions').select('*'), 'Subscribers')) || [];
 }
 
 export async function addSubscriber(telegramId, chatId) {
-  const supabase = getSupabase();
-  const { error } = await supabase
-    .from('subscriptions')
-    .upsert({ telegram_id: telegramId, chat_id: chatId }, { onConflict: 'telegram_id' });
-  if (error) {
-    throw new Error('AddSub: ' + error.message);
-  }
+  return query(
+    supabase
+      .from('subscriptions')
+      .upsert({ telegram_id: telegramId, chat_id: chatId }, { onConflict: 'telegram_id' }),
+    'AddSub',
+  );
 }
 
 export async function removeSubscriber(telegramId) {
-  const supabase = getSupabase();
-  const { error } = await supabase.from('subscriptions').delete().eq('telegram_id', telegramId);
-  if (error) {
-    throw new Error('RemoveSub: ' + error.message);
-  }
+  return query(supabase.from('subscriptions').delete().eq('telegram_id', telegramId), 'RemoveSub');
+}
+
+export async function isSubscribed(telegramId) {
+  const data = await query(
+    supabase
+      .from('subscriptions')
+      .select('telegram_id')
+      .eq('telegram_id', telegramId)
+      .maybeSingle(),
+    'SubCheck',
+  );
+  return !!data;
 }
 
 export async function getVacancies(filters = {}) {
-  const supabase = getSupabase();
+  const { location, experience, remote, since, limit } = filters;
+
+  const conditions = [
+    ['is_active', 'eq', true],
+    ['location', 'ilike', location && `%${location}%`],
+    ['experience', 'eq', experience],
+    ['remote', 'eq', remote],
+    ['first_seen_at', 'gte', since],
+  ].filter(([, , value]) => value !== undefined);
+
   let queryBuilder = supabase
     .from('vacancies')
     .select('*')
-    .eq('is_active', true)
     .order('last_seen_at', { ascending: false });
-
-  if (filters.location) {
-    queryBuilder = queryBuilder.ilike('location', '%' + filters.location + '%');
+  for (const [field, op, value] of conditions) {
+    if (value !== null) {
+      queryBuilder = queryBuilder[op](field, value);
+    }
   }
-  if (filters.experience) {
-    queryBuilder = queryBuilder.eq('experience', filters.experience);
-  }
-  if (filters.remote !== undefined) {
-    queryBuilder = queryBuilder.eq('remote', filters.remote);
-  }
-  if (filters.since) {
-    queryBuilder = queryBuilder.gte('first_seen_at', filters.since);
-  }
-  if (filters.limit) {
-    queryBuilder = queryBuilder.limit(filters.limit);
+  if (limit) {
+    queryBuilder = queryBuilder.limit(limit);
   }
 
-  const { data, error } = await queryBuilder;
-  if (error) {
-    throw new Error('Query: ' + error.message);
-  }
-  return data || [];
+  return (await query(queryBuilder, 'Query')) || [];
 }
 
 export async function addTemplate(template) {
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('search_templates')
-    .insert({
-      name: template.name,
-      search_text: template.search_text,
-      experience: template.experience || null,
-      remote: template.remote,
-      area: template.area || null,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    throw new Error('AddTemplate: ' + error.message);
-  }
-  return data;
+  return query(
+    supabase
+      .from('search_templates')
+      .insert({
+        name: template.name,
+        search_text: template.search_text,
+        experience: template.experience || null,
+        remote: template.remote,
+        area: template.area || null,
+      })
+      .select()
+      .single(),
+    'AddTemplate',
+  );
 }
 
 export async function getTemplates() {
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('search_templates')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    throw new Error('Templates: ' + error.message);
-  }
-  return data || [];
+  return (
+    (await query(
+      supabase.from('search_templates').select('*').order('created_at', { ascending: false }),
+      'Templates',
+    )) || []
+  );
 }
 
 export async function getTemplateByName(name) {
-  const supabase = getSupabase();
-  const { data, error } = await supabase
-    .from('search_templates')
-    .select('*')
-    .eq('name', name)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error('Template: ' + error.message);
-  }
-  return data;
+  return query(
+    supabase.from('search_templates').select('*').eq('name', name).maybeSingle(),
+    'Template',
+  );
 }
 
 export async function deleteTemplate(name) {
-  const supabase = getSupabase();
-  const { error } = await supabase.from('search_templates').delete().eq('name', name);
-
-  if (error) {
-    throw new Error('DelTemplate: ' + error.message);
-  }
+  return query(supabase.from('search_templates').delete().eq('name', name), 'DelTemplate');
 }
 
 export async function getNewVacanciesCount(hours = 24) {
-  const supabase = getSupabase();
   const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
   const { count, error } = await supabase
     .from('vacancies')
