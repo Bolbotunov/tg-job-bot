@@ -124,6 +124,62 @@ export async function getVacancies(filters = {}) {
   return data || [];
 }
 
+export async function addTemplate(template) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('search_templates')
+    .insert({
+      name: template.name,
+      search_text: template.search_text,
+      experience: template.experience || null,
+      remote: template.remote,
+      area: template.area || null,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error('AddTemplate: ' + error.message);
+  }
+  return data;
+}
+
+export async function getTemplates() {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('search_templates')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error('Templates: ' + error.message);
+  }
+  return data || [];
+}
+
+export async function getTemplateByName(name) {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('search_templates')
+    .select('*')
+    .eq('name', name)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error('Template: ' + error.message);
+  }
+  return data;
+}
+
+export async function deleteTemplate(name) {
+  const supabase = getSupabase();
+  const { error } = await supabase.from('search_templates').delete().eq('name', name);
+
+  if (error) {
+    throw new Error('DelTemplate: ' + error.message);
+  }
+}
+
 export async function getNewVacanciesCount(hours = 24) {
   const supabase = getSupabase();
   const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
