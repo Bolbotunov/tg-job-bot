@@ -1,3 +1,5 @@
+import { esc } from './mappers.js';
+
 export const MESSAGES = {
   start: ({ limit }) =>
     `\u{1F44B} <b>Привет!</b>\n\nЯ помогу найти свежие вакансии Frontend-разработчика.\n\nНажми /vacancies, чтобы получить топ-${limit} актуальных вакансий.\n\n\u{1F514} /subscribe — подписаться на уведомления о новых вакансиях\n\u{1F515} /unsubscribe — отписаться от уведомлений`,
@@ -19,13 +21,12 @@ export const MESSAGES = {
   unsubscribeSuccess:
     '\u{1F515} Вы отписались от уведомлений. Чтобы снова получать оповещения — напишите /subscribe.',
 
-  subscribeError: (message) => `\u274C Ошибка при подписке: ${_escapeHtml(message)}`,
+  subscribeError: (message) => `\u274C Ошибка при подписке: ${esc(message)}`,
 
-  unsubscribeError: (message) => `\u274C Ошибка при отписке: ${_escapeHtml(message)}`,
+  unsubscribeError: (message) => `\u274C Ошибка при отписке: ${esc(message)}`,
 
-  genericError: (message) => `\u274C <b>Ошибка</b>\n${_escapeHtml(message)}`,
+  genericError: (message) => `\u274C <b>Ошибка</b>\n${esc(message)}`,
 
-  /** Сообщение для /api/scrape, когда найдены новые вакансии */
   notifySubscribers: ({ items, total }) => {
     const header =
       total > items.length
@@ -35,7 +36,7 @@ export const MESSAGES = {
     const body = items
       .map(
         (vacancy, index) =>
-          `${index + 1}. <b>${_escapeHtml(vacancy.title)}</b>\n   ${_escapeHtml(vacancy.company)} | <a href="${_escapeHtml(vacancy.url)}">перейти</a>`,
+          `${index + 1}. <b>${esc(vacancy.title)}</b>\n   ${esc(vacancy.company)} | <a href="${esc(vacancy.url)}">перейти</a>`,
       )
       .join('\n\n');
 
@@ -43,7 +44,3 @@ export const MESSAGES = {
     return header + body + footer;
   },
 };
-
-function _escapeHtml(text) {
-  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { vacancyToDbRow } from './mappers.js';
 
 let supabaseInstance = null;
 
@@ -24,20 +25,7 @@ export async function upsertVacancies(vacancies) {
   }
 
   const supabase = getSupabase();
-  const rows = vacancies.map((vacancy) => ({
-    hh_id: vacancy.hh_id,
-    title: vacancy.title,
-    company: vacancy.company,
-    salary_from: vacancy.salary_from,
-    salary_to: vacancy.salary_to,
-    currency: vacancy.currency,
-    gross: vacancy.gross,
-    location: vacancy.location,
-    experience: vacancy.experience,
-    remote: vacancy.remote,
-    url: vacancy.url,
-    last_seen_at: new Date().toISOString(),
-  }));
+  const rows = vacancies.map(vacancyToDbRow);
 
   const existingIds = rows.map((row) => row.hh_id);
   const { data: existingRecords } = await supabase

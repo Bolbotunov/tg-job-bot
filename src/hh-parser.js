@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { esc, formatSalaryText } from './mappers.js';
 
 function decodeHtmlEntities(str) {
   return str
@@ -112,37 +113,9 @@ export function formatVacancyToHTML(vacancy) {
     text += '<b>Локация:</b> ' + esc(vacancy.location) + '\n';
   }
   if (vacancy.remote) {
-    text += '🏠 <b>Удалёнка</b>\n';
+    text += '\u{1F3E0} <b>Удалёнка</b>\n';
   }
 
   text += '<b>Ссылка:</b> <a href="' + esc(vacancy.url) + '">перейти</a>';
   return text;
-}
-
-function formatSalaryText(vacancy) {
-  if (vacancy.salary_from === null && vacancy.salary_to === null) {
-    return 'не указана';
-  }
-
-  const parts = [];
-
-  if (vacancy.salary_from !== null) {
-    parts.push('от ' + vacancy.salary_from);
-  }
-  if (vacancy.salary_to !== null) {
-    parts.push('до ' + vacancy.salary_to);
-  }
-
-  const range = parts.join(' ');
-  const currency = vacancy.currency || '';
-  const gross = vacancy.gross ? ' (до вычета налогов)' : ' (на руки)';
-  return range + ' ' + currency + gross;
-}
-
-function esc(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
