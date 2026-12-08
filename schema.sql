@@ -28,3 +28,13 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   chat_id BIGINT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS search_templates (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT UNIQUE NOT NULL,
+  search_text TEXT NOT NULL,
+  experience TEXT,
+  remote BOOLEAN,
+  area TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

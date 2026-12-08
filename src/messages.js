@@ -1,10 +1,48 @@
 import { esc } from './mappers.js';
+import { CONFIG } from './config.js';
+
+const EMOJIS = {
+  WAVE: '\u{1F44B}',
+  MAG: '\u{1F50D}',
+  BELL: '\u{1F514}',
+  UNBELL: '\u{1F515}',
+  CHECK: '\u{2705}',
+  CROSS: '\u{274C}',
+  PIN: '\u{1F4CC}',
+  HOUSE: '\u{1F3E0}',
+  GEAR: '\u{2699}\u{FE0F}',
+  TRASH: '\u{1F5D1}\u{FE0F}',
+  PAGE: '\u{1F4C4}',
+};
+
+function escTg(str) {
+  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// ─────────────────────────────
+// Шаблоны поиска
+// ─────────────────────────────
+
+function describeTemplate(t) {
+  const labels = CONFIG.EXPERIENCE_LABELS;
+  const parts = [];
+  parts.push('Поиск: ' + escTg(t.search_text));
+  parts.push('опыт: ' + (t.experience ? labels[t.experience] || t.experience : 'любой'));
+  parts.push('регион: ' + (t.area ? escTg(t.area) : 'любой'));
+  if (t.remote) {
+    parts.push('удалёнка');
+  }
+  return '   ' + parts.join(' | ');
+}
 
 export const MESSAGES = {
-  start: ({ limit }) =>
-    `\u{1F44B} <b>Привет!</b>\n\nЯ помогу найти свежие вакансии Frontend-разработчика.\n\nНажми /vacancies, чтобы получить топ-${limit} актуальных вакансий.\n\n\u{1F514} /subscribe — подписаться на уведомления о новых вакансиях\n\u{1F515} /unsubscribe — отписаться от уведомлений`,
+  start: ({ limit, isSubscribed }) =>
+    `\u{1F44B} <b>Привет!</b>\n\nЯ помогу найти свежие вакансии Frontend-разработчика.\n\nНажми /vacancies, чтобы получить топ-${limit} актуальных вакансий.\n\n\u{1F4C4} /templates — мои шаблоны поиска\n` +
+    (isSubscribed
+      ? `\u{1F515} /unsubscribe — отписаться от уведомлений`
+      : `\u{1F514} /subscribe — подписаться на уведомления`),
 
-  help: 'Используй команды:\n/start — приветствие\n/vacancies — поиск вакансий\n/subscribe — подписаться на уведомления\n/unsubscribe — отписаться от уведомлений',
+  help: 'Используй команды:\n/start — приветствие\n/vacancies — поиск вакансий\n/templates — шаблоны поиска\n/search <имя> — поиск по шаблону\n/subscribe — подписаться на уведомления\n/unsubscribe — отписаться от уведомлений',
 
   searchInProgress: '\u{1F50D} Ищу вакансии на hh.ru...',
 
@@ -26,6 +64,28 @@ export const MESSAGES = {
   unsubscribeError: (message) => `\u274C Ошибка при отписке: ${esc(message)}`,
 
   genericError: (message) => `\u274C <b>Ошибка</b>\n${esc(message)}`,
+
+  templatesList: ({ templates }) => {
+    if (!templates.length) {
+      return EMOJIS.PAGE + ' Нет шаблонов.';
+    }
+    return (
+      EMOJIS.PAGE +
+      ' <b>Ваши шаблоны поиска:</b>\n\n' +
+      templates
+        .map((t, i) => i + 1 + '. <b>' + escTg(t.name) + '</b>\n' + describeTemplate(t))
+        .join('\n') +
+      '\n\n/search <b>название</b> — использовать'
+    );
+  },
+
+  templateNotFound: (name) => EMOJIS.CROSS + ' Шаблон <b>' + escTg(name) + '</b> не найден.',
+
+  templateSearched: (name) => EMOJIS.MAG + ' Ищу по шаблону <b>' + escTg(name) + '</b>...',
+
+  templateAdded: (name) => EMOJIS.CHECK + ' Шаблон <b>' + escTg(name) + '</b> сохранён.',
+
+  templateDeleted: (name) => EMOJIS.TRASH + ' Шаблон <b>' + escTg(name) + '</b> удалён.',
 
   notifySubscribers: ({ items, total }) => {
     const header =
