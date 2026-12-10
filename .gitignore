@@ -1,17 +1,18 @@
 # dependencies
-/node_modules
-/.pnp
+node_modules/
+.pnp
 .pnp.*
 
 # testing
-/coverage
+coverage/
 
-# next.js (для будущего фронтенда)
-/.next/
-/out/
+# next.js
+.next/
+out/
 
 # production
-/build
+build/
+dist/
 
 # OS
 .DS_Store
@@ -30,8 +31,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# env files
+.env
+.env.local
+.env.production
 !.env.example
 
 # vercel
@@ -44,7 +47,6 @@ next-env.d.ts
 # temp
 *.bak
 *.log
-
 
 # Cline settings
 .cline/

@@ -19,10 +19,6 @@ function escTg(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-// ─────────────────────────────
-// Шаблоны поиска
-// ─────────────────────────────
-
 function describeTemplate(t) {
   const labels = CONFIG.EXPERIENCE_LABELS;
   const parts = [];

@@ -1,41 +1,41 @@
 {
-  "name": "tg-job-bot",
+  "name": "tg-job-bot-monorepo",
   "version": "1.0.0",
-  "description": "Автоматизированная система мониторинга вакансий для React-разработчика. Управление через Telegram-бота.",
-  "main": "index.js",
+  "private": true,
   "type": "module",
+  "description": "Monorepo: Telegram bot + Web interface for job monitoring",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "node index-local.js",
-    "start": "node index-local.js",
-    "setup-webhook": "node setup-webhook.mjs",
-    "lint": "eslint src/**/*.js api/**/*.js",
-    "format": "prettier --write src/**/*.js api/**/*.js",
-    "prepare": "husky"
+    "dev": "concurrently -n bot,web -c blue,green \"npm run dev -w packages/bot\" \"npm run dev -w packages/web\"",
+    "dev:bot": "npm run dev -w packages/bot",
+    "dev:web": "npm run dev -w packages/web",
+    "setup-webhook": "npm run setup-webhook -w packages/bot",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint-staged": "lint-staged"
   },
   "lint-staged": {
-    "*.js": [
+    "*.{js,mjs,cjs,ts,tsx,jsx}": [
       "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yaml,yml}": [
       "prettier --write"
     ]
   },
-  "keywords": [
-    "hh.ru",
-    "telegram",
-    "jobs",
-    "react",
-    "bot"
-  ],
-  "author": "",
-  "license": "ISC",
-  "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
-    "dotenv": "^18.0.10",
-    "telegraf": "^4.16.3"
-  },
   "devDependencies": {
-    "eslint": "^8.57.1",
-    "husky": "^9.1.7",
-    "lint-staged": "^15.5.2",
-    "prettier": "^3.10.2"
+    "concurrently": "^8.2.2",
+    "eslint": "^9.0.0",
+    "lint-staged": "^15.2.0",
+    "prettier": "^3.3.0",
+    "@commitlint/cli": "^19.0.0",
+    "@commitlint/config-conventional": "^19.0.0"
+  },
+  "dependencies": {
+    "tg-job-bot-monorepo": "file:"
   }
 }
