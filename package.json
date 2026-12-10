@@ -8,8 +8,8 @@
     "dev": "node index-local.js",
     "start": "node index-local.js",
     "setup-webhook": "node setup-webhook.mjs",
-    "lint": "eslint 'src/**/*.js' 'api/**/*.js'",
-    "format": "prettier --write 'src/**/*.js' 'api/**/*.js'",
+    "lint": "eslint src/**/*.js api/**/*.js",
+    "format": "prettier --write src/**/*.js api/**/*.js",
     "prepare": "husky"
   },
   "lint-staged": {

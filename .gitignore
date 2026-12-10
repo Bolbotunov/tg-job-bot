@@ -44,3 +44,10 @@ next-env.d.ts
 # temp
 *.bak
 *.log
+
+
+# Cline settings
+.cline/
+.clinerules
+.clineignore
+**/cline_mcp_settings.json
