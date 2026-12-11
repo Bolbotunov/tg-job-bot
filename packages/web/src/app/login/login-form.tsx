@@ -1,78 +1,98 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { TelegramUser } from '@/lib/auth';
+
+const TELEGRAM_WIDGET_URL = 'https://telegram.org/js/telegram-widget.js?22';
+const WIDGET_ATTRIBUTES: Record<string, string> = {
+  'data-telegram-login': '',
+  'data-size': 'large',
+  'data-radius': '12',
+  'data-onauth': 'onTelegramAuth(user)',
+  'data-request-access': 'write',
+};
+
+declare global {
+  interface Window {
+    onTelegramAuth: ((user: TelegramUser) => Promise<void>) | undefined;
+  }
+}
 
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get('redirect') || '/';
 
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
+  useEffect(() => {
+    const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
+    if (!botUsername || containerRef.current?.childNodes.length) return;
 
-    try {
-      const res = await fetch('/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      });
+    const script = document.createElement('script');
+    script.src = TELEGRAM_WIDGET_URL;
+    script.async = true;
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || 'Ошибка входа');
-        setLoading(false);
-        return;
-      }
-
-      router.push(redirectTo);
-    } catch {
-      setError('Ошибка соединения с сервером');
-      setLoading(false);
+    for (const [attr, value] of Object.entries(WIDGET_ATTRIBUTES)) {
+      script.setAttribute(attr, attr === 'data-telegram-login' ? botUsername : value);
     }
-  };
+
+    containerRef.current?.appendChild(script);
+
+    window.onTelegramAuth = async (user: TelegramUser) => {
+      setLoading(true);
+      setError('');
+
+      try {
+        const res = await fetch('/api/auth/telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(user),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          setError(data.error || 'Ошибка авторизации');
+          setLoading(false);
+          return;
+        }
+
+        router.push(redirectTo);
+      } catch {
+        setError('Ошибка соединения с сервером');
+        setLoading(false);
+      }
+    };
+
+    return () => {
+      window.onTelegramAuth = undefined;
+    };
+  }, [router, redirectTo]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
       <div className="bg-white rounded-xl shadow-md py-10 px-8 max-w-sm w-full text-center">
-        <div className="text-5xl mb-3">🔒</div>
+        <div className="text-5xl mb-3">🤖</div>
         <h1 className="text-xl font-semibold text-gray-900 mb-1">Вход в панель управления</h1>
         <p className="text-sm text-gray-400 mb-6">TG Job Bot</p>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 text-left">
-          <label className="text-sm font-medium text-gray-500" htmlFor="password">
-            Пароль
-          </label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Введите пароль"
-            className="p-2.5 px-3.5 text-base border border-gray-300 rounded-lg outline-none transition-colors"
-            autoFocus
-            disabled={loading}
-          />
+        {error && (
+          <p className="mb-4 p-2 px-3 bg-red-50 text-red-700 rounded-md text-sm text-left">
+            {error}
+          </p>
+        )}
 
-          {error && (
-            <p className="m-0 p-2 px-3 bg-red-50 text-red-700 rounded-md text-sm">{error}</p>
+        <div className="flex flex-col items-center gap-4">
+          {loading ? (
+            <p className="text-gray-500 text-sm">Авторизация...</p>
+          ) : (
+            <div ref={containerRef} />
           )}
-
-          <button
-            type="submit"
-            disabled={loading || !password}
-            className="mt-2 p-2.5 px-4 text-base font-medium bg-gray-900 text-white rounded-lg transition-opacity"
-          >
-            {loading ? 'Проверка...' : 'Войти'}
-          </button>
-        </form>
+        </div>
       </div>
     </div>
   );
