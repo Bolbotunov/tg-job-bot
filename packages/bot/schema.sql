@@ -1,4 +1,3 @@
-
 CREATE TABLE IF NOT EXISTS vacancies (
   id BIGSERIAL PRIMARY KEY,
   hh_id TEXT UNIQUE NOT NULL,              -- ID вакансии на hh.ru
@@ -36,5 +35,8 @@ CREATE TABLE IF NOT EXISTS search_templates (
   experience TEXT,
   remote BOOLEAN,
   area TEXT,
+  tg_id BIGINT,                            -- Telegram ID владельца шаблона (для веб-интерфейса)
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_search_templates_tg_id ON search_templates (tg_id);
