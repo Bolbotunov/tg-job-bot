@@ -1,11 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { vacancyToDbRow } from './mappers.js';
+import { hoursAgoToISO } from './date.js';
 
 const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SECRET_KEY;
+const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SECRET_KEY;
 
 if (!supabaseUrl || !supabaseKey) {
-  throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY must be set');
+  throw new Error('SUPABASE_URL and SUPABASE_SERVICE_KEY must be set');
 }
 
 const supabase = createClient(supabaseUrl, supabaseKey);
@@ -130,6 +131,7 @@ export async function addTemplate(template) {
         experience: template.experience || null,
         remote: template.remote,
         area: template.area || null,
+        tg_id: template.tg_id || null,
       })
       .select()
       .single(),
@@ -137,13 +139,17 @@ export async function addTemplate(template) {
   );
 }
 
-export async function getTemplates() {
-  return (
-    (await query(
-      supabase.from('search_templates').select('*').order('created_at', { ascending: false }),
-      'Templates',
-    )) || []
-  );
+export async function getTemplates(tgId) {
+  let queryBuilder = supabase
+    .from('search_templates')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (tgId) {
+    queryBuilder = queryBuilder.eq('tg_id', tgId);
+  }
+
+  return (await query(queryBuilder, 'Templates')) || [];
 }
 
 export async function getTemplateByName(name) {
@@ -158,7 +164,7 @@ export async function deleteTemplate(name) {
 }
 
 export async function getNewVacanciesCount(hours = 24) {
-  const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
+  const since = hoursAgoToISO(hours);
   const { count, error } = await supabase
     .from('vacancies')
     .select('*', { count: 'exact', head: true })

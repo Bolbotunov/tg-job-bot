@@ -33,11 +33,11 @@ function extractInitialStateJSON(html) {
 
 /**
 
- * @param {object} options - параметры поиска
- * @param {string} options.text - поисковый запрос
- * @param {string} options.experience - опыт ('between1And3' и т.д.)
- * @param {string} [options.area] - регион (например, 1002 для Минска)
- * @param {string} [options.remote] - удалённая работа (1 или 0)
+ * @param {object} options 
+ * @param {string} options.text
+ * @param {string} options.experience 
+ * @param {string} [options.area] 
+ * @param {string} [options.remote]
  */
 export async function fetchVacancies(options = {}) {
   const params = {
