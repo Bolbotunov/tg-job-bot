@@ -1,9 +1,44 @@
 import { cookies } from 'next/headers';
 import crypto from 'node:crypto';
 
+const HASH_ALGORITHM = 'sha256';
+const DIGEST_ENCODING_HEX: crypto.BinaryToTextEncoding = 'hex';
+const DIGEST_ENCODING_BASE64URL: crypto.BinaryToTextEncoding = 'base64url';
+
 const SESSION_COOKIE_NAME = 'session';
 const SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
 const TOKEN_PARTS_COUNT = 3;
+
+export interface TelegramUser {
+  id: number;
+  first_name: string;
+  last_name?: string;
+  username?: string;
+  photo_url?: string;
+  auth_date: number;
+  hash: string;
+}
+
+export function verifyTelegramAuth(data: TelegramUser, botToken: string): boolean {
+  try {
+    const { hash, ...fields } = data;
+
+    const secretKey = crypto.createHash(HASH_ALGORITHM).update(botToken).digest();
+    const checkString = (Object.keys(fields) as (keyof typeof fields)[])
+      .sort()
+      .map((key) => `${key}=${fields[key]}`)
+      .join('\n');
+
+    const hmac = crypto
+      .createHmac(HASH_ALGORITHM, secretKey)
+      .update(checkString)
+      .digest(DIGEST_ENCODING_HEX);
+
+    return crypto.timingSafeEqual(Buffer.from(hmac), Buffer.from(hash));
+  } catch {
+    return false;
+  }
+}
 
 function signSession(payload: string): string {
   const secret = process.env.AUTH_SECRET;
@@ -13,10 +48,10 @@ function signSession(payload: string): string {
 
   const timestamp = Math.floor(Date.now() / 1000).toString();
   const data = `${payload}.${timestamp}`;
-  const hmac = crypto.createHmac('sha256', secret).update(data).digest('hex');
+  const hmac = crypto.createHmac(HASH_ALGORITHM, secret).update(data).digest(DIGEST_ENCODING_HEX);
 
-  const encodedPayload = Buffer.from(payload).toString('base64url');
-  const encodedTimestamp = Buffer.from(timestamp).toString('base64url');
+  const encodedPayload = Buffer.from(payload).toString(DIGEST_ENCODING_BASE64URL);
+  const encodedTimestamp = Buffer.from(timestamp).toString(DIGEST_ENCODING_BASE64URL);
 
   return `${encodedPayload}.${encodedTimestamp}.${hmac}`;
 }
@@ -32,11 +67,14 @@ function verifySession(token: string): string | null {
     if (parts.length !== TOKEN_PARTS_COUNT) return null;
 
     const [encodedPayload, encodedTimestamp, signature] = parts;
-    const payload = Buffer.from(encodedPayload, 'base64url').toString('utf-8');
-    const timestamp = Buffer.from(encodedTimestamp, 'base64url').toString('utf-8');
+    const payload = Buffer.from(encodedPayload, DIGEST_ENCODING_BASE64URL).toString('utf-8');
+    const timestamp = Buffer.from(encodedTimestamp, DIGEST_ENCODING_BASE64URL).toString('utf-8');
 
     const data = `${payload}.${timestamp}`;
-    const expectedSignature = crypto.createHmac('sha256', secret).update(data).digest('hex');
+    const expectedSignature = crypto
+      .createHmac(HASH_ALGORITHM, secret)
+      .update(data)
+      .digest(DIGEST_ENCODING_HEX);
 
     if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))) {
       return null;
