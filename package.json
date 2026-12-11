@@ -2,7 +2,6 @@
   "name": "tg-job-bot-monorepo",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "description": "Monorepo: Telegram bot + Web interface for job monitoring",
   "workspaces": [
     "packages/*"
@@ -35,7 +34,5 @@
     "@commitlint/cli": "^19.0.0",
     "@commitlint/config-conventional": "^19.0.0"
   },
-  "dependencies": {
-    "tg-job-bot-monorepo": "file:"
-  }
+  "dependencies": {}
 }
