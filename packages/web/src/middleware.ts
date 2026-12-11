@@ -1,12 +1,9 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { PUBLIC_PREFIXES, PUBLIC_EXACT } from '@/lib/routes';
 
 const SESSION_COOKIE_NAME = 'session';
 const SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
-
-const PUBLIC_PREFIXES = ['/_next/static', '/_next/image', '/favicon.ico'] as const;
-
-const PUBLIC_EXACT = ['/login', '/api/auth', '/api/auth/me'] as const;
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
